@@ -27,12 +27,17 @@ ServerOptions get _options => ServerOptions(
   },
 );
 
-/// The island data of a rendered page.
+/// The island data of a rendered page: its marker holds it as `data<...>`
+/// since jaspr 0.24.0-beta.2 (`data=...` before), html escaped.
 Map<String, Object?> _islandData(String body) {
   var match = RegExp(
-    r'<!--@contaktly_form_jaspr:form_island data=(.*?)-->',
+    r'<!--@contaktly_form_jaspr:form_island (?:data<([^>]*)>|data=(.*?)-->)',
   ).firstMatch(body)!;
-  return jsonDecode(match.group(1)!) as Map<String, Object?>;
+  var data = (match.group(1) ?? match.group(2)!)
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&amp;', '&');
+  return jsonDecode(data) as Map<String, Object?>;
 }
 
 void main() {

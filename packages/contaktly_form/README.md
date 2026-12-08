@@ -47,6 +47,15 @@ The enc password of a published form is public by construction (it is in its
 `form.json`): the backend protects the service (its sender and recipients
 fixed, its limits).
 
+## Form token
+
+A form a visitor fills calls `sender.prepare()` when it shows (the jaspr
+island and the Flutter `ContaktlyPublishedForm` do): the backend gives a
+signed token, sent with the message, and a service may require one at least
+`contaktlyFormTokenMinAge` (3 s) old, a person's typing time. A message sent
+sooner waits for the rest. Without `prepare()` (a message sent by code, as
+above), no token: fine for a service that does not require one.
+
 ## Files
 
 A form taking files has `attachments` (`CvContaktlyFormAttachments`:

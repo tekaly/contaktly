@@ -12,11 +12,15 @@ export 'src/contaktly_constants.dart'
     show
         contaktlyAppDev,
         contaktlyAppProd,
+        contaktlyCommandFormToken,
         contaktlyCommandUrlDart,
         contaktlyCommandUrlDartDev,
         contaktlyCommandUrlDartProd,
         contaktlyFormDefaultEncPaths,
         contaktlyFormIdPath,
+        contaktlyFormTokenMaxAge,
+        contaktlyFormTokenMinAge,
+        contaktlyFormTokenPath,
         contaktlyIsValidFormId,
         contaktlySignedPaths;
 export 'src/form_controller.dart'

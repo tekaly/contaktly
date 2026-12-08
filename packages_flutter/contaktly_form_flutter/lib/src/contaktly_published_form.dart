@@ -84,7 +84,7 @@ class _ContaktlyPublishedFormState extends State<ContaktlyPublishedForm> {
       published: published,
       commandUrl: widget.commandUrl,
       client: widget.client,
-    );
+    )..prepare();
   }
 
   void _close() {

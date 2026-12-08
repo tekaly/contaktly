@@ -37,9 +37,33 @@ class ContaktlyFormSendQuery extends ApiSendMailQueryContaktly {
   /// The files of the message, for a form taking files.
   final files = CvModelListField<CvContaktlyFormSendFile>('files');
 
+  /// The form token the backend gave when the form showed
+  /// ([ContaktlyServiceSender.prepare]), not signed.
+  final formToken = CvField<String>(contaktlyFormTokenPath);
+
   @override
-  CvFields get fields => [...super.fields, formId, files];
+  CvFields get fields => [...super.fields, formId, files, formToken];
 }
+
+/// A form token and when it came.
+class _FormToken {
+  final String value;
+  final DateTime receivedAt;
+
+  _FormToken(this.value, this.receivedAt);
+}
+
+/// How long a message waits after its form token came, at least: the
+/// backend's minimum plus a margin for the clocks of its instances.
+const _formTokenWait = Duration(milliseconds: 3500);
+
+/// A form token older than this is asked again before a message, well
+/// before [contaktlyFormTokenMaxAge].
+const _formTokenRenewAge = Duration(hours: 12);
+
+/// A form token not renewed is still sent until this age, under
+/// [contaktlyFormTokenMaxAge].
+const _formTokenUseAge = Duration(hours: 23);
 
 /// Sends the messages of a published form to the contaktly Dart backend,
 /// from any runtime (JavaScript, Flutter, the VM): the server time, then
@@ -57,13 +81,26 @@ class ContaktlyServiceSender implements ContaktlyFormSender {
 
   late final TkmailClientContaktly _client;
 
-  /// A sender of [published], [client] for tests.
+  final DateTime Function() _now;
+  final Future<void> Function(Duration duration) _delay;
+  final Duration _formTokenTimeout;
+  _FormToken? _token;
+  Future<_FormToken?>? _fetching;
+
+  /// A sender of [published], [client] for tests; [now], [delay] and
+  /// [formTokenTimeout] (5 s) for the tests of the form token.
   ContaktlyServiceSender({
     required this.published,
     Uri? commandUrl,
     http.Client? client,
+    @visibleForTesting DateTime Function()? now,
+    @visibleForTesting Future<void> Function(Duration duration)? delay,
+    @visibleForTesting Duration? formTokenTimeout,
   }) : commandUrl =
-           commandUrl ?? contaktlyCommandUrlDart(published.app.v ?? '') {
+           commandUrl ?? contaktlyCommandUrlDart(published.app.v ?? ''),
+       _now = now ?? DateTime.now,
+       _delay = delay ?? Future<void>.delayed,
+       _formTokenTimeout = formTokenTimeout ?? const Duration(seconds: 5) {
     initContaktlyFormBuilders();
     _client = TkmailClientContaktly(
       uri: this.commandUrl,
@@ -87,10 +124,12 @@ class ContaktlyServiceSender implements ContaktlyFormSender {
         formId: query.formId.v,
       );
 
-  /// The signed send query of [values] at the server [timestamp].
+  /// The signed send query of [values] at the server [timestamp], with the
+  /// [formToken] of the backend when there is one.
   ContaktlyFormSendQuery query(
     ContaktlyFormValues values, {
     required String timestamp,
+    String? formToken,
   }) {
     var query = newQuery()
       ..timestamp.v = timestamp
@@ -100,6 +139,9 @@ class ContaktlyServiceSender implements ContaktlyFormSender {
     var formId = published.formId.v;
     if (formId != null) {
       query.formId.v = formId;
+    }
+    if (formToken != null) {
+      query.formToken.v = formToken;
     }
     if (values.files.isNotEmpty) {
       query.files.v = [
@@ -121,10 +163,91 @@ class ContaktlyServiceSender implements ContaktlyFormSender {
     return query;
   }
 
-  /// Sends [values]: the server timestamp, then the signed message.
+  /// Asks the backend for a form token, once: call it when the form shows
+  /// (the jaspr island and the Flutter published form do). The messages
+  /// then carry it, a service may require it. A message sent less than
+  /// [contaktlyFormTokenMinAge] after the token came waits for the rest;
+  /// an old token is asked again. No token (an older backend, an error):
+  /// the message goes without. Never called: the messages go without, as
+  /// before.
+  void prepare() {
+    _prepared = true;
+    _fetch();
+  }
+
+  var _prepared = false;
+
+  /// The token asking, one at a time; the token kept once it came.
+  Future<_FormToken?> _fetch() => _fetching ??= _fetchFormToken().then((token) {
+    _fetching = null;
+    if (token != null) {
+      _token = token;
+    }
+    return token;
+  });
+
+  Future<_FormToken?> _fetchFormToken() async {
+    try {
+      var response = asModel(
+        await _client.send(commandUrl, {
+          'app': published.app.v,
+          'command': contaktlyCommandFormToken,
+          'data': {'serviceId': _form.serviceId.v},
+        }),
+      );
+      var result = response['result'];
+      var token = result is Map ? result['token'] : null;
+      if (token is String && token.isNotEmpty) {
+        return _FormToken(token, _now());
+      }
+    } catch (_) {
+      // An older backend (unknown command), the network: none.
+    }
+    return null;
+  }
+
+  /// The form token of a message sent now: the one asked when the form
+  /// showed ([prepare]), asked again when there was none or it is old,
+  /// returned once old enough for the backend; null without [prepare] or
+  /// when the backend gives none within [_formTokenTimeout] (a failure, a
+  /// slow network): the message goes without, never blocked by its token.
+  Future<String?> _formTokenForSend() async {
+    if (!_prepared) {
+      return null;
+    }
+    var token = _token;
+    if (token == null || _ageOf(token) > _formTokenRenewAge) {
+      // Asked again, or still asked since the form showed: waited for a
+      // while only.
+      var fresh = await _fetch().timeout(
+        _formTokenTimeout,
+        onTimeout: () => null,
+      );
+      if (fresh != null) {
+        token = fresh;
+      } else if (token != null && _ageOf(token) > _formTokenUseAge) {
+        // Not renewed and soon refused: none.
+        token = null;
+      }
+    }
+    if (token == null) {
+      return null;
+    }
+    var wait = _formTokenWait - _ageOf(token);
+    if (wait > Duration.zero) {
+      await _delay(wait);
+    }
+    return token.value;
+  }
+
+  Duration _ageOf(_FormToken token) => _now().difference(token.receivedAt);
+
+  /// Sends [values]: the form token, the server timestamp, then the signed
+  /// message.
   @override
   Future<ContaktlyFormSendResult> send(ContaktlyFormValues values) async {
     var app = published.app.v!;
+    var formToken = await _formTokenForSend();
     var timestamp = (await _client.getTimestamp(
       ApiGetTimestampRequestContaktly()
         ..app.v = app
@@ -133,7 +256,7 @@ class ContaktlyServiceSender implements ContaktlyFormSender {
     var request = ApiSendMailRequestContaktly()
       ..app.v = app
       ..command.v = commandContaktlySendEmail
-      ..query.v = query(values, timestamp: timestamp);
+      ..query.v = query(values, timestamp: timestamp, formToken: formToken);
     var response = asModel(await _client.send(commandUrl, request.toMap()));
     var error = response['error'];
     if (error is Map) {

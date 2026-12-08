@@ -54,7 +54,7 @@ class _ContaktlyFormIslandState extends State<ContaktlyFormIsland> {
         published: _published,
         // Relative to the page in the browser.
         commandUrl: commandUrl == null ? null : Uri.base.resolve(commandUrl),
-      );
+      )..prepare();
     }
   }
 

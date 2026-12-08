@@ -39,6 +39,21 @@ List<String> contaktlySignedPaths(
   String? formId,
 }) => [...servicePaths, if (formId != null) contaktlyFormIdPath];
 
+/// The command of the contaktly backend giving a form token: when the form
+/// showed, signed by the backend, sent back with the message.
+const contaktlyCommandFormToken = 'formtoken';
+
+/// The request path of the form token. Not in the signature: the backend
+/// checks its own.
+const contaktlyFormTokenPath = 'formToken';
+
+/// The youngest form token a message may carry: a person takes longer to
+/// fill a form. A service requiring a token refuses a younger one.
+const contaktlyFormTokenMinAge = Duration(seconds: 3);
+
+/// The oldest form token a message may carry.
+const contaktlyFormTokenMaxAge = Duration(days: 1);
+
 /// True if [formId] can name a form: 1 to 64 letters, digits, `_` and `-`.
 bool contaktlyIsValidFormId(String? formId) =>
     formId != null && RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(formId);

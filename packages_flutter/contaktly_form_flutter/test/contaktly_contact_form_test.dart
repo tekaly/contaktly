@@ -43,6 +43,7 @@ void main() {
     ContaktlyFormSender? formSender,
     ContaktlyFormStrings Function(ContaktlyFormStrings strings)? strings,
     bool showTitle = true,
+    ValueChanged<Uri>? openUrl,
   }) => pumpApp(
     tester,
     ContaktlyContactForm(
@@ -53,6 +54,7 @@ void main() {
       spamCheck: spamCheck,
       strings: strings,
       showTitle: showTitle,
+      openUrl: openUrl,
     ),
   );
 
@@ -94,6 +96,36 @@ void main() {
     );
     expect(find.text('Write to us'), findsNothing);
     expect(find.text('Write'), findsOneWidget);
+  });
+
+  testWidgets('the privacy page of the consent line', (tester) async {
+    const url = 'https://example.com/privacy';
+    ContaktlyFormStrings strings(ContaktlyFormStrings strings) =>
+        strings.copyWith(consent: 'We keep your message.', privacyUrl: url);
+    await pumpForm(tester, strings: strings);
+    expect(find.text('We keep your message.'), findsOneWidget);
+    // Nothing to open it: shown, to select.
+    expect(find.text(url), findsOneWidget);
+    expect(find.byType(SelectableText), findsOneWidget);
+
+    var opened = <Uri>[];
+    await pumpForm(tester, strings: strings, openUrl: opened.add);
+    expect(find.byType(SelectableText), findsNothing);
+    await tester.tap(find.byKey(contaktlyContactFormPrivacyKey));
+    expect(opened, [Uri.parse(url)]);
+
+    // None: the consent line only; no consent line: neither, as on the web.
+    await pumpForm(
+      tester,
+      strings: (strings) => strings.copyWith(consent: 'We keep it.'),
+    );
+    expect(find.text('We keep it.'), findsOneWidget);
+    expect(find.byKey(contaktlyContactFormPrivacyKey), findsNothing);
+    await pumpForm(
+      tester,
+      strings: (strings) => strings.copyWith(privacyUrl: url),
+    );
+    expect(find.text(url), findsNothing);
   });
 
   testWidgets('validation, the error cleared when typing', (tester) async {

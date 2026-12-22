@@ -11,6 +11,9 @@ const contaktlyContactFormSubmitKey = ValueKey('contaktly_form_submit');
 /// The key of the "write another message" button of the sent panel.
 const contaktlyContactFormAnotherKey = ValueKey('contaktly_form_another');
 
+/// The key of the privacy page's url, under the consent line.
+const contaktlyContactFormPrivacyKey = ValueKey('contaktly_form_privacy');
+
 /// The key of the button adding a file.
 const contaktlyContactFormFileAddKey = ValueKey('contaktly_form_file_add');
 
@@ -69,6 +72,11 @@ class ContaktlyContactForm extends StatefulWidget {
   /// shown.
   final ContaktlyFormFilePicker? filePicker;
 
+  /// Opens the privacy page linked under the consent line (`launchUrl` of
+  /// `url_launcher`: the package has no plugin): without, its url is a text
+  /// to select.
+  final ValueChanged<Uri>? openUrl;
+
   /// The form [form] in [lang], sending through [sender].
   const ContaktlyContactForm({
     super.key,
@@ -82,6 +90,7 @@ class ContaktlyContactForm extends StatefulWidget {
     this.showTitle = true,
     this.showProfile = true,
     this.filePicker,
+    this.openUrl,
   }) : controller = null;
 
   /// The form of [controller], its state: its form, sender, language and
@@ -94,6 +103,7 @@ class ContaktlyContactForm extends StatefulWidget {
     this.showTitle = true,
     this.showProfile = true,
     this.filePicker,
+    this.openUrl,
   }) : form = null,
        sender = null,
        lang = null,
@@ -267,6 +277,8 @@ class _ContaktlyContactFormState extends State<ContaktlyContactForm> {
         ),
         if (strings.consent.isNotEmpty) ...[
           Text(strings.consent, style: text.bodySmall),
+          if (strings.privacyUrl.isNotEmpty)
+            _privacyLink(context, strings.privacyUrl),
           SizedBox(height: gap),
         ],
         Align(
@@ -287,6 +299,43 @@ class _ContaktlyContactFormState extends State<ContaktlyContactForm> {
           ),
         ],
       ],
+    );
+  }
+
+  /// The privacy page [url] of the consent line, as the web form shows it:
+  /// a link when the app opens it, a text to select otherwise.
+  Widget _privacyLink(BuildContext context, String url) {
+    var theme = Theme.of(context);
+    var openUrl = widget.openUrl;
+    var uri = Uri.tryParse(url);
+    if (openUrl == null || uri == null) {
+      return SelectableText(
+        url,
+        key: contaktlyContactFormPrivacyKey,
+        style: theme.textTheme.bodySmall,
+      );
+    }
+    var color = theme.colorScheme.primary;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        link: true,
+        child: InkWell(
+          key: contaktlyContactFormPrivacyKey,
+          onTap: () => openUrl(uri),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              url,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: color,
+                decoration: TextDecoration.underline,
+                decorationColor: color,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

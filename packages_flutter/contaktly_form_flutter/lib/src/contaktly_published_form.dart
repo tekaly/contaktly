@@ -42,6 +42,10 @@ class ContaktlyPublishedForm extends StatefulWidget {
   /// shown.
   final ContaktlyFormFilePicker? filePicker;
 
+  /// Opens the privacy page linked under the consent line: without, its url
+  /// is a text to select.
+  final ValueChanged<Uri>? openUrl;
+
   /// The http client (tests), a new one by default.
   final http.Client? client;
 
@@ -60,6 +64,7 @@ class ContaktlyPublishedForm extends StatefulWidget {
     this.errorBuilder,
     this.client,
     this.filePicker,
+    this.openUrl,
   });
 
   @override
@@ -123,6 +128,7 @@ class _ContaktlyPublishedFormState extends State<ContaktlyPublishedForm> {
           showTitle: widget.showTitle,
           showProfile: widget.showProfile,
           filePicker: widget.filePicker,
+          openUrl: widget.openUrl,
         );
       }
       var error = snapshot.error;

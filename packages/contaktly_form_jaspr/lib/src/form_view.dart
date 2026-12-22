@@ -169,7 +169,8 @@ class _ContaktlyContactFormViewState extends State<ContaktlyContactFormView> {
   var _reading = false;
 
   /// The files chosen in the page ([form]) given to the form, false when
-  /// one is too big to read.
+  /// one is too big or cannot be read (moved or changed since it was chosen):
+  /// the error is on the files.
   Future<bool> _readPageFiles(web.EventTarget? form) async {
     var pageFiles = contaktlyFormPageFiles(form);
     var strings = _form.strings;
@@ -192,14 +193,19 @@ class _ContaktlyContactFormViewState extends State<ContaktlyContactFormView> {
       );
       return false;
     }
-    _form.setFiles([
-      for (var file in pageFiles)
-        ContaktlyFormFile(
-          name: file.name,
-          type: file.type,
-          bytes: await file.read(),
-        ),
-    ]);
+    try {
+      _form.setFiles([
+        for (var file in pageFiles)
+          ContaktlyFormFile(
+            name: file.name,
+            type: file.type,
+            bytes: await file.read(),
+          ),
+      ]);
+    } catch (_) {
+      _form.setError(contaktlyFormFilesKey, strings.fileError);
+      return false;
+    }
     return true;
   }
 

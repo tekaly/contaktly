@@ -75,6 +75,8 @@ class ContaktlyContactForm extends StatelessComponent {
         ..subjectLabel.v = own.subjectLabel
         ..subjectChoices.v = own.subjectChoices
         ..messageLabel.v = own.messageLabel
+        ..filesLabel.v = own.filesLabel
+        ..filesHelp.v = own.filesHelp
         ..submit.v = own.submit
         ..sending.v = own.sending
         ..sentTitle.v = own.sentTitle

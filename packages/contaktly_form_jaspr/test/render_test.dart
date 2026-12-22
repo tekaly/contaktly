@@ -94,6 +94,39 @@ void main() {
     expect(texts['title'], '');
   });
 
+  testServer('the texts of the files adapted too', (tester) async {
+    var published = exampleFormPublished();
+    published.form.v!.attachments.v = CvContaktlyFormAttachments()
+      ..maxFiles.v = 1;
+    tester.pumpComponent(
+      ContaktlyContactForm(
+        published: published,
+        lang: 'fr',
+        strings: (strings) => strings.copyWith(
+          filesLabel: 'Photos du lieu',
+          filesHelp: 'Au plus {size}',
+        ),
+      ),
+    );
+    var response = await tester.request('/');
+    var document = response.document!;
+    expect(
+      document.querySelector('label[for="cf-file1"]')?.text,
+      'Photos du lieu',
+    );
+    expect(
+      document.querySelector('#cf-files-help')?.text,
+      startsWith('Au plus '),
+    );
+    // The island gets them too.
+    var shown = _islandData(response.body)['published'] as Map;
+    var texts = ((shown['form'] as Map)['texts'] as List)
+        .cast<Map>()
+        .firstWhere((texts) => texts['lang'] == 'fr');
+    expect(texts['filesLabel'], 'Photos du lieu');
+    expect(texts['filesHelp'], 'Au plus {size}');
+  });
+
   testServer('a user form: its owner', (tester) async {
     var published = exampleFormPublished();
     published.form.v!.profile.v = CvContaktlyFormProfile()

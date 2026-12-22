@@ -31,6 +31,10 @@ final contactForm = ContaktlyPublishedForm(
 for tests); `ContaktlyContactForm.controller(controller)` shows a
 `ContaktlyFormController` you read or drive.
 
+The consent line shows its privacy page: a text to select, a link when the
+app opens it (`openUrl: launchUrl` with
+[`url_launcher`](https://pub.dev/packages/url_launcher)).
+
 ## Files
 
 A form taking files shows its file field when given a `filePicker` (the

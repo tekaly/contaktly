@@ -5,6 +5,7 @@
 library;
 
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:contaktly_form/contaktly_form.dart';
@@ -113,6 +114,53 @@ void main() {
     expect(files.map((file) => file.name), ['cv.pdf', 'photo.png']);
     expect(files.first.bytes, '%PDF-1.7 a cv'.codeUnits);
     expect(files.first.type, 'application/pdf');
+    expect(web.document.querySelector('.cf-sent'), isNotNull);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testClient('a file that cannot be read: said, sent once chosen again', (
+    tester,
+  ) async {
+    while (web.window.performance.now() < 3500) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    var sender = ContaktlySimulatedSender(
+      ContaktlyFormSimulation.sent,
+      delay: const Duration(milliseconds: 50),
+    );
+    var form = exampleForm()
+      ..attachments.v = (CvContaktlyFormAttachments()..maxFiles.v = 1);
+    tester.pumpComponent(
+      ContaktlyContactFormView(form: form, lang: 'en', sender: sender),
+    );
+    await pumpEventQueue();
+    _fillWithoutEvent(contaktlyFormFieldName, 'Ana Souza');
+    _fillWithoutEvent(contaktlyFormFieldEmail, 'ana@example.com');
+    _fillWithoutEvent(contaktlyFormFieldMessage, 'Hello');
+    _choose(1, 'cv.pdf', '%PDF-1.7 a cv'.codeUnits);
+    // Moved or changed on the disk since it was chosen: the browser no
+    // longer reads it (NotReadableError).
+    var prototype = globalContext
+        .getProperty<JSObject>('Blob'.toJS)
+        .getProperty<JSObject>('prototype'.toJS);
+    var arrayBuffer = prototype.getProperty<JSAny>('arrayBuffer'.toJS);
+    prototype.setProperty(
+      'arrayBuffer'.toJS,
+      (() => Future<JSAny?>.error(StateError('NotReadableError')).toJS).toJS,
+    );
+    try {
+      _submit();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(_fieldErrors(), [
+        'A file was refused: check its type and its size.',
+      ]);
+      expect(sender.sent, isEmpty);
+    } finally {
+      prototype.setProperty('arrayBuffer'.toJS, arrayBuffer);
+    }
+    _submit();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await pumpEventQueue();
+    expect(sender.sent.single.files.single.name, 'cv.pdf');
     expect(web.document.querySelector('.cf-sent'), isNotNull);
   }, timeout: const Timeout(Duration(seconds: 30)));
 }

@@ -36,6 +36,7 @@ export 'src/contaktly_contact_form.dart'
         contaktlyContactFormFieldKey,
         contaktlyContactFormFileAddKey,
         contaktlyContactFormFileRemoveKey,
+        contaktlyContactFormPrivacyKey,
         contaktlyContactFormProfileKey,
         contaktlyContactFormSubmitKey;
 export 'src/contaktly_published_form.dart' show ContaktlyPublishedForm;

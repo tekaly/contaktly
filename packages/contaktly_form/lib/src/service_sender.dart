@@ -41,8 +41,11 @@ class ContaktlyFormSendQuery extends ApiSendMailQueryContaktly {
   /// ([ContaktlyServiceSender.prepare]), not signed.
   final formToken = CvField<String>(contaktlyFormTokenPath);
 
+  /// The id of the message ([ContaktlyFormValues.sendId]), not signed.
+  final sendId = CvField<String>(contaktlyFormSendIdPath);
+
   @override
-  CvFields get fields => [...super.fields, formId, files, formToken];
+  CvFields get fields => [...super.fields, formId, files, formToken, sendId];
 }
 
 /// A form token and when it came.
@@ -142,6 +145,10 @@ class ContaktlyServiceSender implements ContaktlyFormSender {
     }
     if (formToken != null) {
       query.formToken.v = formToken;
+    }
+    var sendId = values.sendId;
+    if (sendId != null) {
+      query.sendId.v = sendId;
     }
     if (values.files.isNotEmpty) {
       query.files.v = [

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'form_files.dart';
 import 'form_message.dart';
 import 'form_model.dart';
@@ -19,6 +21,18 @@ enum ContaktlyFormStatus {
   /// Not sent: [ContaktlyFormController.failure] says why; the form can be
   /// sent again.
   failed,
+}
+
+const _sendIdChars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/// A new id of a message ([ContaktlyFormValues.sendId]).
+String _newSendId() {
+  var random = Random.secure();
+  return List.generate(
+    24,
+    (_) => _sendIdChars[random.nextInt(_sendIdChars.length)],
+  ).join();
 }
 
 /// The state of a form, for any UI (the Flutter widget, the jaspr island,
@@ -59,6 +73,9 @@ class ContaktlyFormController {
   var _failure = '';
   Object? _error;
   ContaktlyFormSendResult? _result;
+
+  /// The last message not known as sent, with its id.
+  ContaktlyFormValues? _unsent;
   var _disposed = false;
 
   /// The controller of [form] in [lang] (the form's default language when
@@ -173,7 +190,9 @@ class ContaktlyFormController {
   ContaktlyFormSendResult? get result => _result;
 
   /// Validates and sends the values; the answer, or null when not sent
-  /// (invalid values, a robot, a failure, already sending).
+  /// (invalid values, a robot, a failure, already sending). The same
+  /// message sent again after a failure keeps its id
+  /// ([ContaktlyFormValues.sendId]), another one when it changed.
   Future<ContaktlyFormSendResult?> submit() async {
     if (_disposed || isSending) {
       return null;
@@ -198,8 +217,13 @@ class ContaktlyFormController {
     _error = null;
     _status = ContaktlyFormStatus.sending;
     _notify();
+    var unsent = _unsent;
+    values = _unsent = unsent != null && unsent.isSameMessage(values)
+        ? values.withSendId(unsent.sendId!)
+        : values.withSendId(_newSendId());
     try {
       var result = await sender.send(values);
+      _unsent = null;
       if (_disposed) {
         return result;
       }

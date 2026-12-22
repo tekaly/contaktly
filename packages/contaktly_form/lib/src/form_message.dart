@@ -38,6 +38,11 @@ class ContaktlyFormValues {
   /// The files picked, for a form taking files; none by default.
   final List<ContaktlyFormFile> files;
 
+  /// The id of the message, the same when it is sent again after a failure
+  /// (its answer may have been lost, the message gone): the backend sends
+  /// it once. Set by `ContaktlyFormController`; none when null.
+  final String? sendId;
+
   /// The values of a form.
   const ContaktlyFormValues({
     this.name,
@@ -47,7 +52,37 @@ class ContaktlyFormValues {
     this.honeypot,
     this.shownAt,
     this.files = const [],
+    this.sendId,
   });
+
+  /// These values with the id [sendId].
+  ContaktlyFormValues withSendId(String sendId) => ContaktlyFormValues(
+    name: name,
+    email: email,
+    subject: subject,
+    message: message,
+    honeypot: honeypot,
+    shownAt: shownAt,
+    files: files,
+    sendId: sendId,
+  );
+
+  /// True when [other] is the same message: the same texts, the same files.
+  bool isSameMessage(ContaktlyFormValues other) {
+    if (name != other.name ||
+        email != other.email ||
+        subject != other.subject ||
+        message != other.message ||
+        files.length != other.files.length) {
+      return false;
+    }
+    for (var i = 0; i < files.length; i++) {
+      if (!identical(files[i], other.files[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   /// The value of the field [key], trimmed, null when empty.
   String? valueOf(String key) {

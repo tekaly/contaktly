@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:contaktly_form/contaktly_form.dart';
 import 'package:test/test.dart';
@@ -48,6 +49,59 @@ void main() {
     expect(form.errorOf(contaktlyFormFieldEmail), 'A valid email is required');
     expect(changes, 1);
     expect(sender.sent, isEmpty);
+  });
+
+  test('sent again after a failure: the same id until it changes', () async {
+    var ids = <String?>[];
+    var lost = true;
+    var form = controller(
+      ContaktlyFunctionSender((values) async {
+        ids.add(values.sendId);
+        if (lost) {
+          throw StateError('answer lost');
+        }
+        return ContaktlyFormSendResult(status: 'sent');
+      }),
+    );
+    fill(form);
+    await form.submit();
+    expect(form.status, ContaktlyFormStatus.failed);
+    expect(ids.single, hasLength(24));
+    await form.submit();
+    expect(ids[1], ids[0]);
+    // Another text: another message.
+    form.setValue(contaktlyFormFieldMessage, 'Hello again');
+    await form.submit();
+    expect(ids[2], isNot(ids[0]));
+
+    lost = false;
+    await form.submit();
+    expect(form.status, ContaktlyFormStatus.sent);
+    // The same text sent once more is a new message.
+    form
+      ..another()
+      ..setValue(contaktlyFormFieldSubject, 'A question')
+      ..setValue(contaktlyFormFieldMessage, 'Hello again');
+    now = now.add(const Duration(minutes: 1));
+    await form.submit();
+    expect(form.status, ContaktlyFormStatus.sent);
+    expect(ids, hasLength(5));
+    expect(ids[3], ids[2]);
+    expect(ids[4], isNot(ids[3]));
+
+    // The files are part of the message.
+    var file = ContaktlyFormFile(name: 'a.txt', bytes: Uint8List.fromList([1]));
+    var values = ContaktlyFormValues(message: 'Hello', files: [file]);
+    expect(
+      values.isSameMessage(
+        ContaktlyFormValues(message: 'Hello', files: [file]),
+      ),
+      isTrue,
+    );
+    expect(
+      values.isSameMessage(const ContaktlyFormValues(message: 'Hello')),
+      isFalse,
+    );
   });
 
   test('sent, then another', () async {

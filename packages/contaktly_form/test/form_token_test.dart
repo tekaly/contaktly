@@ -100,6 +100,15 @@ void main() {
     expect(delays, isEmpty);
   });
 
+  test('the id of the message goes with it, not signed', () async {
+    await sender.send(_values.withSendId('abcdefghijklmnopqrstuvwx'));
+    var sent = backend.sent.single;
+    expect(sent[contaktlyFormSendIdPath], 'abcdefghijklmnopqrstuvwx');
+    await sender.send(_values);
+    expect(backend.sent.last.containsKey(contaktlyFormSendIdPath), isFalse);
+    expect(backend.sent.last['enc'], isNotNull);
+  });
+
   test('prepared: the token goes with the message', () async {
     sender.prepare();
     // The token comes.

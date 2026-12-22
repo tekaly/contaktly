@@ -18,6 +18,7 @@ export 'src/contaktly_constants.dart'
         contaktlyCommandUrlDartProd,
         contaktlyFormDefaultEncPaths,
         contaktlyFormIdPath,
+        contaktlyFormSendIdPath,
         contaktlyFormTokenMaxAge,
         contaktlyFormTokenMinAge,
         contaktlyFormTokenPath,

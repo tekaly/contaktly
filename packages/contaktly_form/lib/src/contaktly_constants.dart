@@ -47,6 +47,11 @@ const contaktlyCommandFormToken = 'formtoken';
 /// checks its own.
 const contaktlyFormTokenPath = 'formToken';
 
+/// The request path of the id of a message
+/// ([ContaktlyFormValues.sendId]): the backend sends once the same message
+/// with the same id. Not in the signature.
+const contaktlyFormSendIdPath = 'sendId';
+
 /// The youngest form token a message may carry: a person takes longer to
 /// fill a form. A service requiring a token refuses a younger one.
 const contaktlyFormTokenMinAge = Duration(seconds: 3);
